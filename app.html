@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CircuitMind — AI Circuit Analyzer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --bg2: #0f1525;
+      --bg3: #141c30;
+      --surface: #1a2540;
+      --border: #2a3a5c;
+      --accent: #00e5ff;
+      --accent2: #7c3aed;
+      --accent3: #10b981;
+      --accent4: #f59e0b;
+      --accent5: #ef4444;
+      --text: #e2e8f0;
+      --text2: #94a3b8;
+      --text3: #64748b;
+      --glow: rgba(0,229,255,0.15);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 0 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 48px;
+    }
+
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 20px var(--glow);
+    }
+    .logo-text { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent); }
+
+    .badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; color: var(--accent3);
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.3);
+      padding: 4px 12px; border-radius: 20px; letter-spacing: 1px;
+    }
+
+    /* Hero */
+    .hero { text-align: center; margin-bottom: 48px; }
+    .hero h1 {
+      font-size: clamp(32px, 5.5vw, 56px);
+      font-weight: 800; line-height: 1.1;
+      letter-spacing: -2px; margin-bottom: 14px;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p { font-size: 16px; color: var(--text2); max-width: 500px; margin: 0 auto; line-height: 1.7; }
+
+    /* API Key */
+    .api-section {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px 24px; margin-bottom: 24px;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .api-label { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+    .api-input-wrap { flex: 1; min-width: 200px; position: relative; }
+    .api-input {
+      width: 100%; background: var(--bg2); border: 1px solid var(--border);
+      color: var(--text); font-family: 'Space Mono', monospace; font-size: 13px;
+      padding: 10px 42px 10px 14px; border-radius: 10px; outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .api-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+    .api-input::placeholder { color: var(--text3); }
+    .eye-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer; color: var(--text3); font-size: 15px;
+      transition: color 0.2s; padding: 4px; line-height: 1;
+    }
+    .eye-btn:hover { color: var(--accent); }
+    .api-hint { font-size: 11px; color: var(--text3); font-family: 'Space Mono', monospace; white-space: nowrap; }
+
+    /* ── UPLOAD ZONE ── */
+    #uploadZone {
+      border: 2px dashed var(--border);
+      border-radius: 20px;
+      background: var(--bg2);
+      margin-bottom: 24px;
+      transition: border-color 0.25s, background 0.25s;
+      position: relative;
+    }
+    #uploadZone:hover, #uploadZone.drag-over {
+      border-color: var(--accent);
+      background: rgba(0,229,255,0.04);
+    }
+
+    /* Hidden real file input — positioned off-screen, label triggers it */
+    #fileInput {
+      position: absolute;
+      left: -9999px;
+      top: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    /* The label IS the upload button — entire area is clickable */
+    .upload-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 32px 48px;
+      cursor: pointer;
+      text-align: center;
+      gap: 0;
+    }
+
+    .upload-emoji { font-size: 58px; line-height: 1; margin-bottom: 18px; filter: drop-shadow(0 0 16px rgba(0,229,255,0.45)); }
+    .upload-heading { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .upload-sub { font-size: 14px; color: var(--text2); margin-bottom: 28px; }
+
+    .upload-cta-box {
+      background: linear-gradient(135deg, var(--accent), #00b8d4);
+      color: #0a0e1a;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 13px 36px;
+      border-radius: 12px;
+      box-shadow: 0 4px 22px rgba(0,229,255,0.35);
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    #uploadZone:hover .upload-cta-box {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0,229,255,0.45);
+    }
+
+    .upload-formats {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px; color: var(--text3); letter-spacing: 0.5px;
+    }
+
+    /* Preview */
+    #previewSection { display: none; margin-bottom: 24px; animation: fadeUp 0.4s ease; }
+    .preview-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
+    .preview-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+    }
+    .preview-title { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--accent); }
+    .remove-btn {
+      background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+      color: var(--accent5); font-size: 12px; padding: 5px 14px; border-radius: 8px;
+      cursor: pointer; font-family: 'Space Mono', monospace; transition: background 0.2s;
+    }
+    .remove-btn:hover { background: rgba(239,68,68,0.2); }
+    #previewImg { width: 100%; max-height: 420px; object-fit: contain; background: var(--bg3); padding: 20px; display: block; }
+
+    /* Analyze button */
+    #analyzeBtn {
+      display: none;
+      width: 100%; padding: 17px;
+      background: linear-gradient(135deg, var(--accent2), #9333ea);
+      color: #fff;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 17px;
+      border: none; border-radius: 16px; cursor: pointer;
+      box-shadow: 0 4px 24px rgba(124,58,237,0.4);
+      margin-bottom: 40px;
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative; overflow: hidden;
+    }
+    #analyzeBtn::after {
+      content: ''; position: absolute; top: -50%; left: -60%;
+      width: 50%; height: 200%; background: rgba(255,255,255,0.12);
+      transform: skewX(-20deg); transition: left 0.45s;
+    }
+    #analyzeBtn:hover::after { left: 130%; }
+    #analyzeBtn:hover { transform: translateY(-2px); box-shadow: 0 8px 36px rgba(124,58,237,0.5); }
+    #analyzeBtn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Processing */
+    #processingSection { display: none; text-align: center; padding: 70px 20px; animation: fadeUp 0.4s ease; }
+    .ring {
+      width: 72px; height: 72px; border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent); border-right-color: var(--accent2);
+      animation: spin 0.9s linear infinite;
+      margin: 0 auto 22px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .proc-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .proc-sub { color: var(--text2); font-size: 14px; font-family: 'Space Mono', monospace; }
+    .dots span { animation: blink 1.2s infinite; opacity: 0; }
+    .dots span:nth-child(2) { animation-delay: 0.2s; }
+    .dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+
+    /* Results */
+    #resultsSection { display: none; animation: fadeUp 0.5s ease; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+
+    .results-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+    }
+    .results-title { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+    .results-title span { color: var(--accent); }
+    .new-btn {
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text2); padding: 9px 20px; border-radius: 10px;
+      cursor: pointer; font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 600;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .new-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .intro-card {
+      background: linear-gradient(135deg, rgba(0,229,255,0.07), rgba(124,58,237,0.07));
+      border: 1px solid rgba(0,229,255,0.2);
+      border-radius: 20px; padding: 26px 28px; margin-bottom: 20px; position: relative;
+    }
+    .intro-card::before {
+      content: ''; position: absolute; top: 0; left: 0;
+      width: 4px; height: 100%;
+      background: linear-gradient(180deg, var(--accent), var(--accent2));
+      border-radius: 4px 0 0 4px;
+    }
+    .intro-label { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent); letter-spacing: 2px; margin-bottom: 10px; }
+    .intro-card p { font-size: 15px; line-height: 1.8; }
+
+    .block-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 18px; transition: border-color 0.2s; }
+    .block-card:hover { border-color: rgba(0,229,255,0.2); }
+    .block-header { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
+    .bnum { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+    .b1 .bnum { background: rgba(0,229,255,0.12); color: var(--accent); }
+    .b2 .bnum { background: rgba(124,58,237,0.12); color: #a78bfa; }
+    .b3 .bnum { background: rgba(16,185,129,0.12); color: var(--accent3); }
+    .b4 .bnum { background: rgba(245,158,11,0.12); color: var(--accent4); }
+    .btitle-wrap { flex: 1; }
+    .btitle { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+    .b1 .btitle { color: var(--accent); }
+    .b2 .btitle { color: #a78bfa; }
+    .b3 .btitle { color: var(--accent3); }
+    .b4 .btitle { color: var(--accent4); }
+    .bsub { font-size: 12px; color: var(--text3); font-family: 'Space Mono', monospace; }
+    .btoggle { font-size: 18px; color: var(--text3); transition: transform 0.3s; }
+    .block-card.open .btoggle { transform: rotate(180deg); }
+    .block-body { padding: 22px; display: none; }
+    .block-card.open .block-body { display: block; }
+    .block-body ul { list-style: none; display: flex; flex-direction: column; gap: 11px; }
+    .block-body li { display: flex; gap: 11px; align-items: flex-start; font-size: 15px; line-height: 1.72; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 8px; }
+    .b1 .dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .b2 .dot { background: #a78bfa; box-shadow: 0 0 6px #a78bfa; }
+    .b3 .dot { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+    .b4 .dot { background: var(--accent4); box-shadow: 0 0 6px var(--accent4); }
+    .block-body code { font-family: 'Space Mono', monospace; font-size: 12px; background: var(--bg); padding: 2px 6px; border-radius: 4px; color: var(--accent); }
+
+    .error-card { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 14px; padding: 22px; color: #fca5a5; font-size: 15px; line-height: 1.6; }
+    .raw-response { background: var(--bg3); border: 1px solid var(--border); border-radius: 16px; padding: 22px; font-size: 14px; line-height: 1.8; white-space: pre-wrap; font-family: 'Space Mono', monospace; }
+
+    footer { text-align: center; padding: 36px 0 16px; color: var(--text3); font-family: 'Space Mono', monospace; font-size: 12px; border-top: 1px solid var(--border); margin-top: 60px; }
+    footer span { color: var(--accent); }
+
+    @media (max-width: 600px) {
+      .api-section { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div class="logo-text">Circuit<span>Mind</span></div>
+    </div>
+    <div class="badge">AI POWERED</div>
+  </header>
+
+  <div class="hero">
+    <h1>Decode Any Circuit<br><span class="grad">Instantly with AI</span></h1>
+    <p>Upload a circuit diagram and get a structured, beginner-friendly breakdown — components, connections, pin mappings, and expert suggestions.</p>
+  </div>
+
+  <!-- API Key -->
+  <div class="api-section">
+    <div class="api-label">// GEMINI API KEY</div>
+    <div class="api-input-wrap">
+      <input type="password" id="apiKey" class="api-input" placeholder="Paste your Gemini API key here…" autocomplete="off"/>
+      <button class="eye-btn" id="eyeBtn" type="button" onclick="toggleKey()">👁</button>
+    </div>
+    <div class="api-hint">get free key → aistudio.google.com</div>
+  </div>
+
+  <!-- Upload Zone -->
+  <div id="uploadZone">
+    <!-- File input hidden off-screen; label with for="fileInput" triggers it -->
+    <input type="file" id="fileInput" accept="image/*" />
+
+    <label class="upload-label" for="fileInput">
+      <div class="upload-emoji">🔌</div>
+      <div class="upload-heading">Drop Your Circuit Diagram Here</div>
+      <div class="upload-sub">or click the button below to browse files</div>
+      <div class="upload-cta-box">
+        📂&nbsp; Choose Image
+      </div>
+      <div class="upload-formats">PNG · JPG · JPEG · WEBP &nbsp;|&nbsp; Max 10 MB</div>
+    </label>
+  </div>
+
+  <!-- Preview -->
+  <div id="previewSection">
+    <div class="preview-card">
+      <div class="preview-header">
+        <span class="preview-title">// CIRCUIT DIAGRAM LOADED</span>
+        <button type="button" class="remove-btn" onclick="removeImage()">✕ Remove</button>
+      </div>
+      <img id="previewImg" src="" alt="Circuit Preview" />
+    </div>
+  </div>
+
+  <!-- Analyze -->
+  <button type="button" id="analyzeBtn" onclick="analyzeCircuit()">
+    ⚡ Analyze Circuit Diagram
+  </button>
+
+  <!-- Processing -->
+  <div id="processingSection">
+    <div class="ring"></div>
+    <div class="proc-title">Analyzing your circuit<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+    <div class="proc-sub">Gemini AI is reading every wire &amp; component</div>
+  </div>
+
+  <!-- Results -->
+  <div id="resultsSection">
+    <div class="results-header">
+      <div class="results-title">Circuit <span>Analysis</span></div>
+      <button type="button" class="new-btn" onclick="resetAll()">↩ New Analysis</button>
+    </div>
+    <div id="resultsContent"></div>
+  </div>
+
+</div>
+
+<footer>
+  Built with <span>CircuitMind</span> · Powered by Google Gemini · For curious minds ⚡
+</footer>
+
+<script>
+  let selectedFile = null;
+
+  // Drag & Drop
+  const zone = document.getElementById('uploadZone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('drag-over'); });
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadFile(file);
+    else alert('Please drop a valid image file (PNG, JPG, WEBP).');
+  });
+
+  // File input change handler
+  document.getElementById('fileInput').addEventListener('change', function () {
+    if (this.files && this.files[0]) loadFile(this.files[0]);
+  });
+
+  function loadFile(file) {
+    if (file.size > 10 * 1024 * 1024) { alert('File too large. Please use an image under 10 MB.'); return; }
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      document.getElementById('previewImg').src = ev.target.result;
+      document.getElementById('uploadZone').style.display   = 'none';
+      document.getElementById('previewSection').style.display = 'block';
+      document.getElementById('analyzeBtn').style.display   = 'block';
+      document.getElementById('resultsSection').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeImage() {
+    selectedFile = null;
+    document.getElementById('fileInput').value = '';
+    document.getElementById('previewImg').src = '';
+    document.getElementById('uploadZone').style.display    = 'block';
+    document.getElementById('previewSection').style.display = 'none';
+    document.getElementById('analyzeBtn').style.display    = 'none';
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('resultsContent').innerHTML = '';
+  }
+
+  function resetAll() { removeImage(); }
+
+  function toggleKey() {
+    const inp = document.getElementById('apiKey');
+    const btn = document.getElementById('eyeBtn');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    btn.textContent = inp.type === 'password' ? '👁' : '🙈';
+  }
+
+  async function analyzeCircuit() {
+    const apiKey = document.getElementById('apiKey').value.trim();
+    if (!apiKey) { alert('Please enter your Gemini API key first.'); return; }
+    if (!selectedFile) { alert('Please upload a circuit diagram image first.'); return; }
+
+    const btn = document.getElementById('analyzeBtn');
+    btn.disabled = true;
+
+    document.getElementById('previewSection').style.display   = 'none';
+    document.getElementById('analyzeBtn').style.display      = 'none';
+    document.getElementById('resultsSection').style.display  = 'none';
+    document.getElementById('processingSection').style.display = 'block';
+
+    const PROMPT = `Observe the above raw circuit diagram. Explain the diagram as different blocks:
+
+- The first block explains the exact components and the version of their use.
+- The second block explains why these components are used here and what their alternatives are. For example, if the circuit uses a 1k resistor, tell me the other resistor values that can alternatively be used.
+- The 3rd block explains the pin differentiation — which pins are used, which are connected to which, and why. If any connections are shorted, explain why. While explaining pin connections, mention the wire colour depicted in the diagram for more clarity.
+- The 4th block tells what mistakes exist in the circuit, if any, and gives critical suggestions (like power source choices) to help the user avoid careless mistakes while practically working with the circuit.
+
+Before the blocks, give a brief introduction on what this circuit actually does.
+Give all block-wise explanations as bullet points. Be crisp, clear, and beginner-friendly — not too elaborate, not too brief.
+
+Structure your response EXACTLY like this (use these exact markers):
+
+[INTRO]
+(introduction paragraph)
+[BLOCK1]
+• point one
+• point two
+[BLOCK2]
+• point one
+• point two
+[BLOCK3]
+• point one
+• point two
+[BLOCK4]
+• point one
+• point two`;
+
+    try {
+      const base64 = await toBase64(selectedFile);
+      const mime   = selectedFile.type || 'image/jpeg';
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { inline_data: { mime_type: mime, data: base64 } },
+                { text: PROMPT }
+              ]
+            }]
+          })
+        }
+      );
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data?.error?.message || `API error ${res.status}`);
+
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('Empty response from Gemini. Please try again.');
+
+      renderResults(text);
+
+    } catch (err) {
+      document.getElementById('processingSection').style.display = 'none';
+      document.getElementById('previewSection').style.display   = 'block';
+      document.getElementById('analyzeBtn').style.display      = 'block';
+      document.getElementById('resultsSection').style.display  = 'block';
+      document.getElementById('resultsContent').innerHTML =
+        `<div class="error-card"><strong>⚠️ Error:</strong> ${esc(err.message)}<br><br>
+         <small>• Verify your API key is valid and Gemini API is enabled<br>
+         • Make sure the image is clear and not corrupted<br>
+         • Try again in a few seconds</small></div>`;
+      btn.disabled = false;
+    }
+  }
+
+  function toBase64(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload  = () => res(r.result.split(',')[1]);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  const BLOCK_META = [
+    { title: '🔧 Components & Versions',           sub: 'Exact parts identified in the circuit',         cls: 'b1', num: '01' },
+    { title: '🔄 Purpose & Alternatives',           sub: 'Why each part is used and what can replace it', cls: 'b2', num: '02' },
+    { title: '📌 Pin Connections & Wiring',         sub: 'Detailed pin-by-pin and wire colour map',        cls: 'b3', num: '03' },
+    { title: '⚠️ Mistakes & Critical Suggestions',  sub: 'Errors found and safety recommendations',        cls: 'b4', num: '04' },
+  ];
+
+  function renderResults(text) {
+    document.getElementById('processingSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display   = 'block';
+    document.getElementById('analyzeBtn').disabled = false;
+
+    const introM  = text.match(/\[INTRO\]([\s\S]*?)(?=\[BLOCK1\])/);
+    const block1M = text.match(/\[BLOCK1\]([\s\S]*?)(?=\[BLOCK2\])/);
+    const block2M = text.match(/\[BLOCK2\]([\s\S]*?)(?=\[BLOCK3\])/);
+    const block3M = text.match(/\[BLOCK3\]([\s\S]*?)(?=\[BLOCK4\])/);
+    const block4M = text.match(/\[BLOCK4\]([\s\S]*?)$/);
+
+    const blockMatches = [block1M, block2M, block3M, block4M];
+    let html = '';
+
+    if (introM) {
+      html += `<div class="intro-card">
+        <div class="intro-label">// CIRCUIT OVERVIEW</div>
+        <p>${fmt(introM[1].trim())}</p>
+      </div>`;
+    }
+
+    let anyBlock = false;
+    blockMatches.forEach((m, i) => {
+      if (!m) return;
+      anyBlock = true;
+      const raw  = m[1].trim();
+      const meta = BLOCK_META[i];
+
+      const points = raw.split('\n')
+        .map(l => l.trim())
+        .filter(l => l.length > 3)
+        .map(l => l.replace(/^[•\-\*\d\.]+\s*/, '').trim())
+        .filter(l => l.length > 2);
+
+      const items = points.map(p =>
+        `<li><div class="dot"></div><span>${fmt(p)}</span></li>`
+      ).join('');
+
+      html += `<div class="block-card ${meta.cls} open" style="animation:fadeUp ${0.3+i*0.08}s ease">
+        <div class="block-header" onclick="toggleBlock(this)">
+          <div class="bnum">${meta.num}</div>
+          <div class="btitle-wrap">
+            <div class="btitle">${esc(meta.title)}</div>
+            <div class="bsub">${esc(meta.sub)}</div>
+          </div>
+          <div class="btoggle">▾</div>
+        </div>
+        <div class="block-body">
+          ${items ? `<ul>${items}</ul>` : `<p>${fmt(raw)}</p>`}
+        </div>
+      </div>`;
+    });
+
+    if (!anyBlock) {
+      html += `<div class="raw-response">${esc(text)}</div>`;
+    }
+
+    document.getElementById('resultsContent').innerHTML = html;
+  }
+
+  function toggleBlock(header) { header.closest('.block-card').classList.toggle('open'); }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function fmt(text) {
+    let t = esc(text);
+    t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    t = t.replace(/`(.+?)`/g, '<code>$1</code>');
+    return t;
+  }
+</script>
+</body>
+</html>
