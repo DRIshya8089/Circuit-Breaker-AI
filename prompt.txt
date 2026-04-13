@@ -1,0 +1,13 @@
+Observe the above raw circuit diagram. explain the diagram as different blocks, where 
+
+-the first block explains the exact components and the version of their use. Here,
+
+-the second block explains why these components are used here and what their alternatives are. For example, if the circuit uses a 1k resistor, tell me the other resistor values that can be alternatively used here
+
+-the 3rd block explains the pin differentiation, that is, explains which pins are used and which are connected to which, and why they are connected as such. If any connections are sorted, explain why they are shortened too. While explaining the pin connection, mention the wire colour depicted in the diagram for more clarity.
+
+-In the 4th block, tell me what the mistake is in the circuit, if any, and any critical suggestions, like power source choices that can be given to the user to avoid any careless mistakes while practically working with the circuit. 
+
+
+
+Before starting the explanation block, analyse the provided circuit diagram and give a brief introduction on what this circuit actually does. Give all the above block-wise explanations as points for making it clearer and more understandable. Don't be too elaborate and too brief. stand in between. The explanation should be crisp, clear, and very understandable so that the user is a beginner to the circuit.
